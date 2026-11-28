@@ -233,9 +233,18 @@ export default function HealthClientsPage() {
     const q = search.trim().toLowerCase();
     if (!q) return clients;
 
-    return clients.filter((client: any) =>
-      String(client.name || '').toLowerCase().includes(q)
-    );
+    const qDigits = q.replace(/\D/g, '');
+    const isNumericQuery = qDigits.length > 0 && !/[a-z]/i.test(q);
+
+    return clients.filter((client: any) => {
+      const nameMatch = String(client.name || '').toLowerCase().includes(q);
+      const mobileRaw = String(client.mobile || '').toLowerCase();
+      const mobileMatch = mobileRaw.includes(q);
+      const mobileDigitsMatch =
+        isNumericQuery && mobileRaw.replace(/\D/g, '').includes(qDigits);
+
+      return nameMatch || mobileMatch || mobileDigitsMatch;
+    });
   }, [clients, search]);
 
   const convertedCount = useMemo(
@@ -410,7 +419,7 @@ export default function HealthClientsPage() {
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search client by name..."
+              placeholder="Search client by name or number..."
               className="w-full bg-transparent outline-none text-[#F4F6FA] placeholder:text-[#565F76] text-sm"
             />
             {isSearching && (
