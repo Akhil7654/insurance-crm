@@ -385,7 +385,7 @@ export default function VehicleClientsPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search client by name or number
+              placeholder="Search client by name or number"
               className="w-full bg-transparent outline-none text-[#F4F6FA] placeholder:text-[#565F76] text-sm"
             />
           </div>
