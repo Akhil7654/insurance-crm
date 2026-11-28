@@ -196,13 +196,22 @@ export default function VehicleClientsPage() {
   }, [month]);
 
   const filteredClients = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return clients;
+  const q = search.trim().toLowerCase();
+  if (!q) return clients;
 
-    return clients.filter((client: any) =>
-      String(client.name || '').toLowerCase().includes(q)
-    );
-  }, [clients, search]);
+  const qDigits = q.replace(/\D/g, '');
+  const isNumericQuery = qDigits.length > 0 && !/[a-z]/i.test(q);
+
+  return clients.filter((client: any) => {
+    const nameMatch = String(client.name || '').toLowerCase().includes(q);
+    const mobileRaw = String(client.mobile || '').toLowerCase();
+    const mobileMatch = mobileRaw.includes(q);
+    const mobileDigitsMatch =
+      isNumericQuery && mobileRaw.replace(/\D/g, '').includes(qDigits);
+
+    return nameMatch || mobileMatch || mobileDigitsMatch;
+  });
+}, [clients, search]);
 
   const convertedCount = useMemo(
     () => clients.filter((c: any) => c.is_converted).length,
@@ -376,7 +385,7 @@ export default function VehicleClientsPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search client by name..."
+              placeholder="Search client by name or number
               className="w-full bg-transparent outline-none text-[#F4F6FA] placeholder:text-[#565F76] text-sm"
             />
           </div>
