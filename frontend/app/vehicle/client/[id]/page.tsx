@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   getClientHistory,
@@ -62,6 +62,7 @@ const PinNoteIcon = ({ filled = false }: { filled?: boolean }) => (
 
 export default function ClientHistoryPage() {
   const params = useParams();
+  const router = useRouter();
   const clientId = Number(params.id);
 
   const [client, setClient] = useState<any>(null);
@@ -159,8 +160,6 @@ export default function ClientHistoryPage() {
         ...note,
       });
 
-      // refetch instead of splicing — so reminder toggles on other
-      // notes (turned off server-side) are reflected immediately
       const refreshed = await getClientHistory(clientId);
       setHistory(refreshed);
 
@@ -204,6 +203,33 @@ export default function ClientHistoryPage() {
     await deleteNote(noteObj.id);
     setHistory((prev) => prev.filter((n) => n.id !== noteObj.id));
     setPinnedIds((prev) => prev.filter((id) => id !== noteObj.id));
+
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('from') === 'reminders') {
+        try {
+          const cached = sessionStorage.getItem('reminders-notes-cache');
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed)) {
+              sessionStorage.setItem(
+                'reminders-notes-cache',
+                JSON.stringify(parsed.filter((n: any) => n.id !== noteObj.id))
+              );
+            }
+          }
+        } catch {
+          // ignore storage errors
+        }
+
+        const returnTo = sp.get('returnTo');
+        if (returnTo && returnTo.startsWith('/')) {
+          router.push(returnTo);
+        } else {
+          router.back();
+        }
+      }
+    }
   };
 
   if (!client)
@@ -509,7 +535,6 @@ export default function ClientHistoryPage() {
             )}
           </div>
 
-          {/* Collapsible note picker to pin/unpin any note */}
           <AnimatePresence initial={false}>
             {showPinPicker && history.length > 0 && (
               <motion.div
@@ -583,7 +608,6 @@ export default function ClientHistoryPage() {
             )}
           </AnimatePresence>
 
-          {/* Animated pinned notes stack */}
           {pinnedNotes.length === 0 ? (
             <p className="text-[#7C879E] text-sm">
               {history.length > 0

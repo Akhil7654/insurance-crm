@@ -170,11 +170,6 @@ export default function ReminderDashboardClient() {
     isPriorityType(searchParams.get('priority')) ? (searchParams.get('priority') as PriorityType) : 'HOT'
   );
 
-  // ✅ Everything derived from cache/last-clicked is computed ONCE,
-  // synchronously, before first paint — so the overdue section is already
-  // in the right open/closed state (and at the right height) before we
-  // ever try to restore scroll position. This is what stops the
-  // "restores scroll → then pops open/closed → scroll now wrong" glitch.
   const initRef = useRef<{
     notes: any[];
     hideOverdue: boolean;
@@ -197,8 +192,6 @@ export default function ReminderDashboardClient() {
 
     initRef.current = {
       notes: cachedNotes,
-      // Default: hidden. Only stay open if the note you clicked into was
-      // itself an overdue one (i.e. you had it open and clicked through it).
       hideOverdue: clickedNote?.status === 'overdue' ? false : true,
       highlightId: lastClickedId ? Number(lastClickedId) : null,
     };
@@ -236,8 +229,6 @@ export default function ReminderDashboardClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ✅ Writes LAST_CLICKED_KEY every time — this is the piece that must be
-  // present for the overdue reopen-on-return logic above to ever fire.
   const routeToClient = (n: any) => {
     try {
       sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
@@ -247,8 +238,15 @@ export default function ReminderDashboardClient() {
       // sessionStorage can fail in some private-browsing contexts — safe to ignore
     }
 
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('type', selectedInsurance);
+    params.set('priority', selectedPriority);
+    const returnTo = `${pathname}?${params.toString()}`;
+
     const type = n.client_insurance_type || 'vehicle';
-    router.push(`/${type}/client/${n.client}`);
+    router.push(
+      `/${type}/client/${n.client}?from=reminders&returnTo=${encodeURIComponent(returnTo)}`
+    );
   };
 
   const load = async (silent = false) => {
@@ -288,9 +286,6 @@ export default function ReminderDashboardClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ✅ Scroll restoration ONLY. Layout (overdue open/closed) was already
-  // decided synchronously above, so this runs against the correct heights
-  // on its first pass — no jump, no "closes right after restoring."
   useLayoutEffect(() => {
     if (loading || scrollRestored.current) return;
     scrollRestored.current = true;
@@ -315,7 +310,6 @@ export default function ReminderDashboardClient() {
     }
   }, [loading]);
 
-  // ✅ Clears the highlight glow after it's played once.
   useEffect(() => {
     if (highlightId === null) return;
     const t = setTimeout(() => setHighlightId(null), 2200);
@@ -324,6 +318,7 @@ export default function ReminderDashboardClient() {
 
   const handleDelete = async (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
+    e.preventDefault();
     const ok = confirm('Delete this reminder?');
     if (!ok) return;
 
