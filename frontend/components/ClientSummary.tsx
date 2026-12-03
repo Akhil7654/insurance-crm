@@ -327,7 +327,7 @@ export default function ClientSummary({ client }: any) {
 
           const returnTo = sp.get('returnTo');
           if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
-            router.push(returnTo);
+            router.replace(returnTo);
           } else {
             router.back();
           }
@@ -335,7 +335,7 @@ export default function ClientSummary({ client }: any) {
         }
       }
 
-      router.push(
+      router.replace(
         form.insurance_type === 'vehicle'
           ? '/vehicle'
           : form.insurance_type === 'health'

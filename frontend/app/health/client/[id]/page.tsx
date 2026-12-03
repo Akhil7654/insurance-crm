@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   getClientHistory,
@@ -107,9 +107,11 @@ const emptyEmiForm = {
 
 export default function HealthClientHistoryPage() {
   const params = useParams();
+  const router = useRouter();
   const clientId = Number(params.id);
 
   const [client, setClient] = useState<any>(null);
+  const [clientNotFound, setClientNotFound] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
   const [conversions, setConversions] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -138,16 +140,38 @@ export default function HealthClientHistoryPage() {
   });
 
   const loadClient = async () => {
-    const data = await getClientDetail(clientId);
-    setClient(data);
-    setConversions(data.conversions || []);
+    try {
+      const data = await getClientDetail(clientId);
+      setClient(data);
+      setConversions(data.conversions || []);
+      setClientNotFound(false);
+    } catch {
+      setClientNotFound(true);
+    }
   };
 
   useEffect(() => {
     if (!clientId) return;
+    setClientNotFound(false);
     loadClient();
-    getClientHistory(clientId).then(setHistory);
+    getClientHistory(clientId)
+      .then(setHistory)
+      .catch(() => setHistory([]));
   }, [clientId]);
+
+  useEffect(() => {
+    if (!clientNotFound) return;
+
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('from') === 'reminders') {
+      const returnTo = sp.get('returnTo');
+      if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+        router.replace(returnTo);
+      } else {
+        router.replace('/reminders');
+      }
+    }
+  }, [clientNotFound, router]);
 
   useEffect(() => {
     if (!clientId) return;
@@ -341,6 +365,24 @@ export default function HealthClientHistoryPage() {
       setDeletingEmiId(null);
     }
   };
+
+  if (clientNotFound)
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#05070C] px-6">
+        <div className="rounded-2xl bg-[#0F1420] border border-white/[0.06] p-6 max-w-sm w-full text-center space-y-4">
+          <p className="text-[14px] text-[#F4F6FA] font-medium">
+            This client was deleted or could not be found.
+          </p>
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="bg-[#5B8DEF] hover:bg-[#4a7ce0] text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
+          >
+            Go Back
+          </button>
+        </div>
+      </div>
+    );
 
   if (!client)
     return (
