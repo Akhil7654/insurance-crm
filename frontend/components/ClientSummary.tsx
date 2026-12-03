@@ -303,6 +303,38 @@ export default function ClientSummary({ client }: any) {
       setDeleting(true);
       await deleteClientFull(form.id);
       alert('Deleted ✅');
+
+      if (typeof window !== 'undefined') {
+        const sp = new URLSearchParams(window.location.search);
+        if (sp.get('from') === 'reminders') {
+          try {
+            const cached = sessionStorage.getItem('reminders-notes-cache');
+            if (cached) {
+              const parsed = JSON.parse(cached);
+              if (Array.isArray(parsed)) {
+                sessionStorage.setItem(
+                  'reminders-notes-cache',
+                  JSON.stringify(
+                    parsed.filter((n: any) => String(n.client) !== String(form.id))
+                  )
+                );
+              }
+            }
+            sessionStorage.removeItem('reminders-last-clicked');
+          } catch {
+            // ignore storage errors
+          }
+
+          const returnTo = sp.get('returnTo');
+          if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+            router.push(returnTo);
+          } else {
+            router.back();
+          }
+          return;
+        }
+      }
+
       router.push(
         form.insurance_type === 'vehicle'
           ? '/vehicle'
