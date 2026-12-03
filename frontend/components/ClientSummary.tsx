@@ -325,11 +325,15 @@ export default function ClientSummary({ client }: any) {
             // ignore storage errors
           }
 
-          const returnTo = sp.get('returnTo');
-          if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
-            router.replace(returnTo);
-          } else {
+          if (window.history.length > 1) {
             router.back();
+          } else {
+            const returnTo = sp.get('returnTo');
+            if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+              router.replace(returnTo);
+            } else {
+              router.replace('/reminders');
+            }
           }
           return;
         }
