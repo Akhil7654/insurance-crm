@@ -7,7 +7,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.dateparse import parse_date
-from django.db.models import Prefetch
+from django.db.models import F, Prefetch
 import os
 
 from .models import (
@@ -19,7 +19,7 @@ from .models import (
     Note,
     Document,
     LeadConversion,
-    InvestmentDetails, 
+    InvestmentDetails,
     InvestmentConversion,
 )
 from .serializers import (
@@ -54,7 +54,14 @@ class ClientViewSet(viewsets.ModelViewSet):
             ).prefetch_related(
                 'quotes',
                 'emi_details',
-                Prefetch('notes', queryset=Note.objects.select_related('client').order_by('-follow_up_date')),
+                Prefetch(
+                    'notes',
+                    queryset=Note.objects.select_related('client').order_by(
+                        '-follow_up_date',
+                        F('follow_up_time').asc(nulls_last=True),
+                        '-created_at',
+                    ),
+                ),
                 'documents',
                 'conversions',
                 'investment_conversions',
@@ -69,7 +76,11 @@ class ClientViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'])
     def history(self, request, pk=None):
         client = self.get_object()
-        notes = client.notes.select_related('client').order_by('-follow_up_date')
+        notes = client.notes.select_related('client').order_by(
+            '-follow_up_date',
+            F('follow_up_time').asc(nulls_last=True),
+            '-created_at',
+        )
         serializer = NoteSerializer(notes, many=True)
         return Response(serializer.data)
 
@@ -113,7 +124,11 @@ class QuoteViewSet(viewsets.ModelViewSet):
 
 # ----------------------------- NOTES -----------------------------
 class NoteViewSet(viewsets.ModelViewSet):
-    queryset = Note.objects.all().order_by('follow_up_date')
+    queryset = Note.objects.select_related('client').order_by(
+        'follow_up_date',
+        F('follow_up_time').asc(nulls_last=True),
+        'created_at',
+    )
     serializer_class = NoteSerializer
 
     def perform_create(self, serializer):
@@ -180,9 +195,8 @@ class NoteViewSet(viewsets.ModelViewSet):
 
 
 # ----------------------------- DOCUMENTS -----------------------------
-
 class DocumentViewSet(viewsets.ModelViewSet):
-    queryset = Document.objects.all().order_by("-uploaded_at")  # ✅ add this back
+    queryset = Document.objects.all().order_by("-uploaded_at")
     serializer_class = DocumentSerializer
 
     def get_queryset(self):
@@ -191,8 +205,6 @@ class DocumentViewSet(viewsets.ModelViewSet):
         if client_id:
             qs = qs.filter(client_id=client_id)
         return qs
-
-
 
 
 @csrf_exempt
@@ -350,6 +362,7 @@ def health_renew(request, client_id):
         "next_renewal_date": str(parsed)
     })
 
+
 # ----------------------------- VEHICLE RENEWAL APIS -----------------------------
 @api_view(["GET"])
 def vehicle_renewal_summary(request):
@@ -448,6 +461,7 @@ def vehicle_renew(request, client_id):
         "next_renewal_date": str(parsed)
     })
 
+
 @api_view(["POST"])
 def vehicle_set_renewal_date(request, client_id):
     """
@@ -482,12 +496,10 @@ def debug_db(request):
     return Response({"message": "check logs"})
 
 
-
 # ----------------------------- INVESTMENT -----------------------------
 class InvestmentDetailsViewSet(viewsets.ModelViewSet):
     queryset = InvestmentDetails.objects.all()
     serializer_class = InvestmentDetailsSerializer
-
 
 
 # ----------------------------- INVESTMENT LEAD CONVERSION -----------------------------

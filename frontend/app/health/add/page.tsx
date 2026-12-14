@@ -72,6 +72,13 @@ const CalendarIcon = () => (
   </svg>
 );
 
+const ClockIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);
+
 const BellIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
     <path d="M6 8.5a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 12.5 6 8.5Z" />
@@ -166,6 +173,7 @@ export default function AddHealthClientPage() {
   const [note, setNote] = useState({
     text: '',
     follow_up_date: '',
+    follow_up_time: '',
     reminder: true,
     priority: 'HOT',
   });
@@ -323,6 +331,7 @@ export default function AddHealthClientPage() {
         client: clientId,
         text: note.text,
         follow_up_date: note.follow_up_date,
+        follow_up_time: note.follow_up_time || null,
         reminder: note.reminder,
         priority: note.priority,
       });
@@ -640,14 +649,25 @@ export default function AddHealthClientPage() {
                 />
               </Field>
 
-              <Field icon={<CalendarIcon />} label="Follow-up Date">
-                <input
-                  type="date"
-                  value={note.follow_up_date}
-                  onChange={(e) => setNote({ ...note, follow_up_date: e.target.value })}
-                  className={`${inputClass} [color-scheme:dark]`}
-                />
-              </Field>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field icon={<CalendarIcon />} label="Follow-up Date">
+                  <input
+                    type="date"
+                    value={note.follow_up_date}
+                    onChange={(e) => setNote({ ...note, follow_up_date: e.target.value })}
+                    className={`${inputClass} [color-scheme:dark]`}
+                  />
+                </Field>
+
+                <Field icon={<ClockIcon />} label="Follow-up Time">
+                  <input
+                    type="time"
+                    value={note.follow_up_time}
+                    onChange={(e) => setNote({ ...note, follow_up_time: e.target.value })}
+                    className={`${inputClass} [color-scheme:dark]`}
+                  />
+                </Field>
+              </div>
 
               <label className="flex items-center gap-3 bg-[#0A0E16] border border-white/[0.08] rounded-xl px-3.5 py-3 cursor-pointer">
                 <input

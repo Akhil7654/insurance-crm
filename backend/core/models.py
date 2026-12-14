@@ -177,6 +177,7 @@ class Note(models.Model):
     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='notes')
     text = models.TextField()
     follow_up_date = models.DateField()
+    follow_up_time = models.TimeField(null=True, blank=True)
     reminder = models.BooleanField(default=True)
 
     priority = models.CharField(
@@ -190,7 +191,7 @@ class Note(models.Model):
 
     class Meta:
         indexes = [
-            models.Index(fields=['follow_up_date', 'reminder', 'completed']),
+            models.Index(fields=['follow_up_date', 'follow_up_time', 'reminder', 'completed']),
         ]
 
     def __str__(self):

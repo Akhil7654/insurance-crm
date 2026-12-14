@@ -80,6 +80,13 @@ const CalendarIcon = () => (
   </svg>
 );
 
+const ClockIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);
+
 const UserIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
     <circle cx="12" cy="8" r="3.2" />
@@ -114,6 +121,33 @@ const priorityMeta = (priority: string) =>
 
 const insuranceMeta = (type: string) =>
   insuranceTabs.find((t) => t.value === type) || insuranceTabs[0];
+
+const formatTime = (time?: string | null) => {
+  if (!time) return '';
+  const [hStr, mStr] = String(time).split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (Number.isNaN(h) || Number.isNaN(m)) return time;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 || 12;
+  return `${hour12}:${String(m).padStart(2, '0')} ${suffix}`;
+};
+
+function getFollowUpTimestamp(n: any): number {
+  if (!n?.follow_up_date) return Number.MAX_SAFE_INTEGER;
+  const [y, m, d] = String(n.follow_up_date).split('-').map(Number);
+  if (!y || !m || !d) {
+    return new Date(n.follow_up_date).getTime() || Number.MAX_SAFE_INTEGER;
+  }
+
+  if (n.follow_up_time) {
+    const [hh = 0, mm = 0, ss = 0] = String(n.follow_up_time).split(':').map(Number);
+    return new Date(y, m - 1, d, hh || 0, mm || 0, ss || 0, 0).getTime();
+  }
+
+  // Notes without a specific time appear after timed notes on the same date
+  return new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+}
 
 async function fetchJSON(url: string, options?: RequestInit) {
   const res = await fetch(url, options);
@@ -267,7 +301,7 @@ export default function ReminderDashboardClient() {
       ];
 
       combined.sort(
-        (a: any, b: any) => new Date(a.follow_up_date).getTime() - new Date(b.follow_up_date).getTime()
+        (a: any, b: any) => getFollowUpTimestamp(a) - getFollowUpTimestamp(b)
       );
 
       setNotes(combined);
@@ -338,7 +372,10 @@ export default function ReminderDashboardClient() {
   );
 
   const filteredNotes = useMemo(
-    () => insuranceFiltered.filter((n) => (n.priority || 'HOT') === selectedPriority),
+    () =>
+      insuranceFiltered
+        .filter((n) => (n.priority || 'HOT') === selectedPriority)
+        .sort((a: any, b: any) => getFollowUpTimestamp(a) - getFollowUpTimestamp(b)),
     [insuranceFiltered, selectedPriority]
   );
 
@@ -442,6 +479,11 @@ export default function ReminderDashboardClient() {
                 <span className="flex items-center gap-1.5">
                   <CalendarIcon /> {n.follow_up_date}
                 </span>
+                {n.follow_up_time && (
+                  <span className="flex items-center gap-1.5 text-[#E3A857] font-mono text-[12px]">
+                    <ClockIcon /> {formatTime(n.follow_up_time)}
+                  </span>
+                )}
                 {n.client_name && (
                   <span className="flex items-center gap-1.5">
                     <UserIcon /> {n.client_name}
