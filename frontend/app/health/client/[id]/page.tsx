@@ -45,6 +45,13 @@ const CalendarIcon = () => (
   </svg>
 );
 
+const ClockIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5v4.5l3 1.8" />
+  </svg>
+);
+
 const BellIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
     <path d="M6 8.5a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 12.5 6 8.5Z" />
@@ -135,6 +142,7 @@ export default function HealthClientHistoryPage() {
   const [note, setNote] = useState({
     text: '',
     follow_up_date: '',
+    follow_up_time: '',
     reminder: true,
     priority: 'HOT',
   });
@@ -206,6 +214,18 @@ export default function HealthClientHistoryPage() {
     return d.toLocaleDateString('en-GB');
   };
 
+  const formatTime = (time?: string | null) => {
+    if (!time) return '';
+    const parts = time.split(':');
+    if (parts.length < 2) return time;
+    const h = Number(parts[0]);
+    const m = Number(parts[1]);
+    if (Number.isNaN(h) || Number.isNaN(m)) return time;
+    const period = h >= 12 ? 'PM' : 'AM';
+    const hour12 = h % 12 || 12;
+    return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
+  };
+
   const getPriorityMeta = (priority?: string) =>
     priorityOptions.find((p) => p.value === priority) || {
       value: 'COOL',
@@ -238,7 +258,11 @@ export default function HealthClientHistoryPage() {
 
       const created = await createNote({
         client: clientId,
-        ...note,
+        text: note.text,
+        follow_up_date: note.follow_up_date,
+        follow_up_time: note.follow_up_time || null,
+        reminder: note.reminder,
+        priority: note.priority,
       });
 
       const refreshed = await getClientHistory(clientId);
@@ -255,6 +279,7 @@ export default function HealthClientHistoryPage() {
       setNote({
         text: '',
         follow_up_date: '',
+        follow_up_time: '',
         reminder: true,
         priority: 'HOT',
       });
@@ -268,9 +293,17 @@ export default function HealthClientHistoryPage() {
     noteObj: any,
     text: string,
     reminder: boolean,
-    priority: 'HOT' | 'WARM' | 'COOL'
+    priority: 'HOT' | 'WARM' | 'COOL',
+    followUpDate?: string,
+    followUpTime?: string | null
   ) => {
-    await updateNote(noteObj.id, { text, reminder, priority });
+    await updateNote(noteObj.id, {
+      text,
+      reminder,
+      priority,
+      ...(followUpDate !== undefined ? { follow_up_date: followUpDate } : {}),
+      ...(followUpTime !== undefined ? { follow_up_time: followUpTime || null } : {}),
+    });
 
     const refreshed = await getClientHistory(clientId);
     setHistory(refreshed);
@@ -817,68 +850,100 @@ export default function HealthClientHistoryPage() {
                 )}
               </div>
 
-              <div className="space-y-2.5">
-                <label className="flex items-center gap-3 bg-[#0A0E16] border border-white/[0.08] rounded-xl px-3.5 py-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={note.reminder}
-                    onChange={(e) => setNote({ ...note, reminder: e.target.checked })}
-                    className="w-4 h-4 accent-[#5B8DEF]"
-                  />
-
-                  <span className="flex items-center gap-2">
-                    <span className="text-[#7C879E]">
-                      <BellIcon />
-                    </span>
-                    <span>
-                      <span className="block text-[13px] font-medium text-[#F4F6FA]">Enable Reminder</span>
-                      <span className="block text-[11px] text-[#7C879E]">Notify on follow-up date</span>
-                    </span>
-                  </span>
+              <div className="space-y-1.5">
+                <label className="text-[12px] font-medium text-[#7C879E]">
+                  Follow-up Time (Optional)
                 </label>
 
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => setPinNewNote((prev) => !prev)}
-                  className={`w-full flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 border transition-colors text-left ${
-                    pinNewNote
-                      ? 'bg-[#E3A857]/10 border-[#E3A857]/40'
-                      : 'bg-[#0A0E16] border-white/[0.08] hover:border-white/[0.16]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <motion.span
-                      animate={{
-                        rotate: pinNewNote ? -22 : 0,
-                        scale: pinNewNote ? 1.15 : 1,
-                      }}
-                      transition={{ type: 'spring', stiffness: 420, damping: 18 }}
-                      className={pinNewNote ? 'text-[#E3A857]' : 'text-[#7C879E]'}
+                <div className="flex items-center gap-2.5 bg-[#0A0E16] border border-white/[0.08] focus-within:border-[#5B8DEF]/50 rounded-xl px-3.5 py-3 transition-colors">
+                  <span className="text-[#565F76]">
+                    <ClockIcon />
+                  </span>
+                  <input
+                    type="time"
+                    value={note.follow_up_time}
+                    onChange={(e) => setNote({ ...note, follow_up_time: e.target.value })}
+                    className="w-full bg-transparent text-[#F4F6FA] text-sm outline-none [color-scheme:dark]"
+                  />
+                  {note.follow_up_time && (
+                    <button
+                      type="button"
+                      onClick={() => setNote({ ...note, follow_up_time: '' })}
+                      className="text-[11px] text-[#7C879E] hover:text-[#F4F6FA] px-1.5 py-0.5 rounded bg-white/[0.04]"
+                      title="Clear time"
                     >
-                      <PinNoteIcon filled={pinNewNote} />
-                    </motion.span>
-                    <span>
-                      <span className="block text-[13px] font-medium text-[#F4F6FA]">
-                        Pin this note
-                      </span>
-                      <span className="block text-[11px] text-[#7C879E]">
-                        Highlight at top of follow-ups
-                      </span>
+                      ×
+                    </button>
+                  )}
+                </div>
+
+                {note.follow_up_time && (
+                  <p className="text-[11px] text-[#565F76] font-mono">
+                    Selected: {formatTime(note.follow_up_time)}
+                  </p>
+                )}
+              </div>
+
+              <label className="flex items-center gap-3 bg-[#0A0E16] border border-white/[0.08] rounded-xl px-3.5 py-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={note.reminder}
+                  onChange={(e) => setNote({ ...note, reminder: e.target.checked })}
+                  className="w-4 h-4 accent-[#5B8DEF]"
+                />
+
+                <span className="flex items-center gap-2">
+                  <span className="text-[#7C879E]">
+                    <BellIcon />
+                  </span>
+                  <span>
+                    <span className="block text-[13px] font-medium text-[#F4F6FA]">Enable Reminder</span>
+                    <span className="block text-[11px] text-[#7C879E]">Notify on follow-up date &amp; time</span>
+                  </span>
+                </span>
+              </label>
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setPinNewNote((prev) => !prev)}
+                className={`w-full flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 border transition-colors text-left ${
+                  pinNewNote
+                    ? 'bg-[#E3A857]/10 border-[#E3A857]/40'
+                    : 'bg-[#0A0E16] border-white/[0.08] hover:border-white/[0.16]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <motion.span
+                    animate={{
+                      rotate: pinNewNote ? -22 : 0,
+                      scale: pinNewNote ? 1.15 : 1,
+                    }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 18 }}
+                    className={pinNewNote ? 'text-[#E3A857]' : 'text-[#7C879E]'}
+                  >
+                    <PinNoteIcon filled={pinNewNote} />
+                  </motion.span>
+                  <span>
+                    <span className="block text-[13px] font-medium text-[#F4F6FA]">
+                      Pin this note
+                    </span>
+                    <span className="block text-[11px] text-[#7C879E]">
+                      Highlight at top of follow-ups
                     </span>
                   </span>
+                </span>
 
-                  <span
-                    className={`font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                      pinNewNote
-                        ? 'text-[#E3A857] border-[#E3A857]/40 bg-[#E3A857]/10'
-                        : 'text-[#565F76] border-white/[0.08]'
-                    }`}
-                  >
-                    {pinNewNote ? 'Pinned' : 'Off'}
-                  </span>
-                </motion.button>
-              </div>
+                <span
+                  className={`font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                    pinNewNote
+                      ? 'text-[#E3A857] border-[#E3A857]/40 bg-[#E3A857]/10'
+                      : 'text-[#565F76] border-white/[0.08]'
+                  }`}
+                >
+                  {pinNewNote ? 'Pinned' : 'Off'}
+                </span>
+              </motion.button>
 
               <div className="sm:col-span-2 bg-[#0A0E16] border border-white/[0.08] rounded-xl p-4">
                 <p className="text-[13px] font-medium text-[#F4F6FA] mb-3">Lead Priority</p>
@@ -1021,9 +1086,10 @@ export default function HealthClientHistoryPage() {
                                 {item.text}
                               </span>
                             </div>
-                            {item.follow_up_date && (
+                            {(item.follow_up_date || item.follow_up_time) && (
                               <p className="text-[11px] font-mono text-[#565F76] pl-3.5">
-                                Follow-up: {formatDate(item.follow_up_date)}
+                                Follow-up: {item.follow_up_date ? formatDate(item.follow_up_date) : ''}
+                                {item.follow_up_time ? ` · ${formatTime(item.follow_up_time)}` : ''}
                               </p>
                             )}
                           </div>
@@ -1130,6 +1196,13 @@ export default function HealthClientHistoryPage() {
                                   <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#7C879E] bg-white/[0.04] border border-white/[0.06] px-2 py-0.5 rounded-full">
                                     <CalendarIcon />
                                     {formatDate(pNote.follow_up_date)}
+                                  </span>
+                                )}
+
+                                {pNote.follow_up_time && (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#5B8DEF] bg-[#5B8DEF]/10 border border-[#5B8DEF]/30 px-2 py-0.5 rounded-full">
+                                    <ClockIcon />
+                                    {formatTime(pNote.follow_up_time)}
                                   </span>
                                 )}
 

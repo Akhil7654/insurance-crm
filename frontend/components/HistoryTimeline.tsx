@@ -7,6 +7,7 @@ type Note = {
   id: number;
   text: string;
   follow_up_date: string;
+  follow_up_time?: string | null;
   reminder: boolean;
   priority?: 'HOT' | 'WARM' | 'COOL';
 };
@@ -36,6 +37,13 @@ const CalendarIcon = () => (
   </svg>
 );
 
+const ClockIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3">
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5v4.5l3 1.8" />
+  </svg>
+);
+
 const BellIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3">
     <path d="M6 8.5a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 12.5 6 8.5Z" />
@@ -59,6 +67,18 @@ const TrashIcon = () => (
 const priorityMeta = (priority: string) =>
   priorityOptions.find((p) => p.value === priority) || priorityOptions[0];
 
+const formatTime = (time?: string | null) => {
+  if (!time) return '';
+  const parts = time.split(':');
+  if (parts.length < 2) return time;
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  if (Number.isNaN(h) || Number.isNaN(m)) return time;
+  const period = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 || 12;
+  return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
+};
+
 const inputClass =
   'w-full bg-[#0A0E16] border border-white/[0.08] focus:border-[#5B8DEF]/50 text-[#F4F6FA] placeholder:text-[#565F76] text-sm p-3 rounded-xl outline-none transition-colors';
 
@@ -72,12 +92,16 @@ export default function HistoryTimeline({
     note: Note,
     text: string,
     reminder: boolean,
-    priority: 'HOT' | 'WARM' | 'COOL'
+    priority: 'HOT' | 'WARM' | 'COOL',
+    followUpDate?: string,
+    followUpTime?: string | null
   ) => void;
   onNoteDelete: (note: Note) => void;
 }) {
   const [editId, setEditId] = useState<number | null>(null);
   const [text, setText] = useState('');
+  const [followUpDate, setFollowUpDate] = useState('');
+  const [followUpTime, setFollowUpTime] = useState('');
   const [reminder, setReminder] = useState(false);
   const [priority, setPriority] = useState<'HOT' | 'WARM' | 'COOL'>('HOT');
   const [showAll, setShowAll] = useState(false);
@@ -121,16 +145,82 @@ export default function HistoryTimeline({
               >
                 <div
                   className="relative bg-[#0A0E16] border-l-2 rounded-xl p-4"
-                  style={{ borderLeftColor: meta.color, borderTop: '1px solid rgba(255,255,255,0.08)', borderRight: '1px solid rgba(255,255,255,0.08)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}
+                  style={{
+                    borderLeftColor: meta.color,
+                    borderTop: '1px solid rgba(255,255,255,0.08)',
+                    borderRight: '1px solid rgba(255,255,255,0.08)',
+                    borderBottom: '1px solid rgba(255,255,255,0.08)',
+                  }}
                 >
                   {editId === note.id ? (
-                    <>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        onNoteUpdate(
+                          note,
+                          text,
+                          reminder,
+                          priority,
+                          followUpDate,
+                          followUpTime || null
+                        );
+                        setEditId(null);
+                      }}
+                    >
                       <textarea
+                        required
                         value={text}
                         onChange={(e) => setText(e.target.value)}
                         rows={3}
                         className={`${inputClass} mb-3 resize-none`}
                       />
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                        <div className="space-y-1.5">
+                          <label className="text-[11px] font-medium text-[#7C879E]">
+                            Follow-up Date
+                          </label>
+                          <div className="flex items-center gap-2.5 bg-[#0F1420] border border-white/[0.08] focus-within:border-[#5B8DEF]/50 rounded-xl px-3.5 py-2.5 transition-colors">
+                            <span className="text-[#565F76]">
+                              <CalendarIcon />
+                            </span>
+                            <input
+                              type="date"
+                              required
+                              value={followUpDate}
+                              onChange={(e) => setFollowUpDate(e.target.value)}
+                              className="w-full bg-transparent text-[#F4F6FA] text-sm outline-none [color-scheme:dark]"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-[11px] font-medium text-[#7C879E]">
+                            Follow-up Time (Optional)
+                          </label>
+                          <div className="flex items-center gap-2.5 bg-[#0F1420] border border-white/[0.08] focus-within:border-[#5B8DEF]/50 rounded-xl px-3.5 py-2.5 transition-colors">
+                            <span className="text-[#565F76]">
+                              <ClockIcon />
+                            </span>
+                            <input
+                              type="time"
+                              value={followUpTime}
+                              onChange={(e) => setFollowUpTime(e.target.value)}
+                              className="w-full bg-transparent text-[#F4F6FA] text-sm outline-none [color-scheme:dark]"
+                            />
+                            {followUpTime && (
+                              <button
+                                type="button"
+                                onClick={() => setFollowUpTime('')}
+                                className="text-[11px] text-[#7C879E] hover:text-[#F4F6FA] px-1.5 py-0.5 rounded bg-white/[0.04]"
+                                title="Clear time"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
 
                       <label className="flex items-center gap-3 bg-[#0F1420] border border-white/[0.08] rounded-xl px-3.5 py-3 mb-3 cursor-pointer">
                         <input
@@ -171,7 +261,9 @@ export default function HistoryTimeline({
                                 )}
                                 <div
                                   className={`relative z-10 rounded-[7px] px-3 py-2.5 border flex items-center justify-center gap-2 transition-colors ${
-                                    active ? 'bg-[#0A0E16] border-white/[0.02]' : 'bg-[#0A0E16] border-white/[0.08] hover:border-white/[0.16]'
+                                    active
+                                      ? 'bg-[#0A0E16] border-white/[0.02]'
+                                      : 'bg-[#0A0E16] border-white/[0.08] hover:border-white/[0.16]'
                                   }`}
                                 >
                                   <span className="h-1.5 w-1.5 rounded-full" style={{ background: item.color }} />
@@ -187,26 +279,36 @@ export default function HistoryTimeline({
 
                       <div className="flex gap-2.5">
                         <button
-                          onClick={() => {
-                            onNoteUpdate(note, text, reminder, priority);
-                            setEditId(null);
-                          }}
+                          type="submit"
                           className="bg-[#5B8DEF] hover:bg-[#4a7ce0] text-white px-4 py-2 rounded-lg text-[13px] font-medium transition-colors"
                         >
                           Save
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => setEditId(null)}
                           className="bg-white/[0.04] hover:bg-white/[0.08] text-[#7C879E] px-4 py-2 rounded-lg text-[13px] font-medium transition-colors"
                         >
                           Cancel
                         </button>
                       </div>
-                    </>
+                    </form>
                   ) : (
                     <>
-                      <p className="font-mono text-[11px] text-[#565F76] mb-1.5">{note.follow_up_date}</p>
+                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#7C879E]">
+                          <CalendarIcon />
+                          {note.follow_up_date}
+                        </span>
+                        {note.follow_up_time && (
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#5B8DEF] bg-[#5B8DEF]/10 border border-[#5B8DEF]/25 px-2 py-0.5 rounded-full">
+                            <ClockIcon />
+                            {formatTime(note.follow_up_time)}
+                          </span>
+                        )}
+                      </div>
+
                       <p className="font-medium text-[14px] text-[#F4F6FA]">{note.text}</p>
 
                       <div className="flex items-center gap-3 text-sm mt-3 flex-wrap">
@@ -214,6 +316,8 @@ export default function HistoryTimeline({
                           onClick={() => {
                             setEditId(note.id);
                             setText(note.text);
+                            setFollowUpDate(note.follow_up_date || '');
+                            setFollowUpTime(note.follow_up_time ? note.follow_up_time.slice(0, 5) : '');
                             setReminder(!!note.reminder);
                             setPriority(note.priority || 'HOT');
                           }}
